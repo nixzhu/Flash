@@ -3,33 +3,87 @@
 
 # Flash
 
-A modern, Swift-native HTTP client library with middleware support and built-in retry mechanisms. Flash provides a clean, async/await-based API for making HTTP requests with powerful customization options.
+Flash is an HTTP client for Swift. Build a request, send it with `async`/`await`, and read the response. Middleware can change the request or the response, and a retry policy repeats attempts that fail in transit.
 
 ## Features
 
-- 🚀 **Modern Swift**: Built with async/await and `Sendable` support
-- 🔧 **Middleware System**: Intercept and modify requests/responses with custom middleware
-- 🔄 **Retry Policies**: Built-in support for fixed delay and exponential backoff retry strategies
-- 📝 **Type-Safe**: Strongly-typed request builders with compile-time safety
-- 🎯 **Lightweight**: Minimal dependencies, built on top of `URLSession`
-- 🔍 **Flexible**: Support for GET, POST, PUT, PATCH and DELETE requests with JSON body handling
+- `FlashClient` is `Sendable`. `send(_:)` is `async` and uses the `URLSession` you pass in, or `.shared` by default.
+- `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`. The methods that send a body encode a JSON object or array.
+- Request middleware runs before the transfer. Response middleware runs afterward, in the same order.
+- Transport failures that may succeed on another try can be retried with a fixed delay or exponential backoff.
 
 ## Installation
 
-### Swift Package Manager
-
-The [Swift Package Manager](https://swift.org/package-manager/) is a tool for automating the distribution of Swift code and is integrated into the `swift`compiler.
-
-Once your Swift package is set up, add Flash as a dependency to the `dependencies` value in your `Package.swift` file or to the package list in Xcode.
+Add the package in Xcode with **File > Add Package Dependencies**, or declare it in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/nixzhu/Flash.git", from: "0.3.0"),
+    .package(url: "https://github.com/nixzhu/Flash.git", from: "1.0.0"),
 ]
 ```
 
-Typically, you will want to depend on the `Flash` target:
+Then depend on the `Flash` product:
 
 ```swift
 .product(name: "Flash", package: "Flash")
 ```
+
+## Usage
+
+```swift
+import Flash
+
+let client = FlashClient()
+
+let request = FlashRequest.get(
+    host: "httpbun.com",
+    path: "/get",
+    queries: [
+        "a": 42,
+        "b": "OK",
+    ]
+)
+
+let response = try await client.send(request)
+try response.validate()
+
+struct Output: Decodable {
+    let args: [String: String]
+}
+
+let output = try JSONDecoder().decode(Output.self, from: response.body)
+```
+
+A completed transfer is returned for every status code, including 404 and 500. `validate()` accepts `200..<300`. The body is `Data`.
+
+`POST`, `PUT`, and `PATCH` take a JSON object or array. Nil values at the top level are omitted. When the body is present and `Content-Type` is not already set, Flash adds `application/json`.
+
+```swift
+let request = try FlashRequest.post(
+    host: "httpbun.com",
+    path: "/post",
+    jsonBody: [
+        "name": "Nix",
+        "age": 18,
+    ],
+    retryPolicy: .standard
+)
+```
+
+`retryPolicy` covers timeouts, dropped connections, and similar `URLError`s. `.standard` waits 2 seconds, then 4, then 8. Cancellation ends the attempt, and so does an error thrown by middleware.
+
+```swift
+struct Authorization: FlashMiddleware {
+    func interceptRequest(_ request: FlashRequest) async throws -> FlashRequest {
+        var request = request
+        request.headerFields.append(
+            .init(name: "Authorization", value: "Bearer token")
+        )
+        return request
+    }
+}
+
+let client = FlashClient(middlewares: [Authorization()])
+```
+
+Create the client with its middleware. In `interceptResponse`, call `retry` when a status is worth another attempt. That call waits for the policy on the request passed to `send`, counts as one retry, and runs the pipeline again.
