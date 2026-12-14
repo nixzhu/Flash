@@ -1,9 +1,9 @@
-import Foundation
+public import Foundation
 
 /// A Flash client.
 public struct FlashClient: Sendable {
     private let session: URLSession
-    private let middlewares: [FlashMiddleware]
+    private let middlewares: [any FlashMiddleware]
 
     /// Initializes a new Flash client.
     /// - Parameters:
@@ -11,7 +11,7 @@ public struct FlashClient: Sendable {
     ///   - middlewares: A list of middlewares to intercept requests or responses (default: `[]`).
     public init(
         session: URLSession = .shared,
-        middlewares: [FlashMiddleware] = []
+        middlewares: [any FlashMiddleware] = []
     ) {
         self.session = session
         self.middlewares = middlewares

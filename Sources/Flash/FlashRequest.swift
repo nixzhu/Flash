@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// A Flash request.
 public struct FlashRequest: Sendable {

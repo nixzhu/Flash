@@ -1,17 +1,9 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.4
 
 import PackageDescription
 
 let package = Package(
     name: "Flash",
-    platforms: [
-        .macOS(.v12),
-        .iOS(.v15),
-        .macCatalyst(.v15),
-        .tvOS(.v15),
-        .watchOS(.v8),
-        .visionOS(.v1),
-    ],
     products: [
         .library(
             name: "Flash",
@@ -19,7 +11,18 @@ let package = Package(
         ),
     ],
     targets: [
-        .target(name: "Flash"),
+        .target(
+            name: "Flash",
+            swiftSettings: [
+                .defaultIsolation(nil),
+                .enableUpcomingFeature("ExistentialAny"),
+                .enableUpcomingFeature("ImmutableWeakCaptures"),
+                .enableUpcomingFeature("InferIsolatedConformances"),
+                .enableUpcomingFeature("InternalImportsByDefault"),
+                .enableUpcomingFeature("MemberImportVisibility"),
+                .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            ]
+        ),
         .testTarget(
             name: "FlashTests",
             dependencies: ["Flash"]

@@ -41,7 +41,7 @@ extension FlashClient {
 
 @Test func get() async throws {
     let request = FlashRequest.get(
-        host: "httpbin.org",
+        host: "httpbun.com",
         path: "/get",
         queries: [
             "a": 42,
@@ -67,7 +67,7 @@ extension FlashClient {
 @Test func post() async throws {
     do {
         let request = try FlashRequest.post(
-            host: "httpbin.org",
+            host: "httpbun.com",
             path: "/post",
             jsonBody: [
                 "name": "Nix",
@@ -100,7 +100,7 @@ extension FlashClient {
 
     do {
         let request = try FlashRequest.post(
-            host: "httpbin.org",
+            host: "httpbun.com",
             path: "/post",
             queries: [
                 "a": 42,
@@ -147,7 +147,7 @@ extension FlashClient {
 @Test func put() async throws {
     do {
         let request = try FlashRequest.put(
-            host: "httpbin.org",
+            host: "httpbun.com",
             path: "/put",
             queries: [
                 "a": 42,
@@ -187,7 +187,7 @@ extension FlashClient {
 
     do {
         let request = try FlashRequest.put(
-            host: "httpbin.org",
+            host: "httpbun.com",
             path: "/put",
             jsonBody: [
                 [
@@ -227,7 +227,7 @@ extension FlashClient {
 @Test func patch() async throws {
     do {
         let request = try FlashRequest.patch(
-            host: "httpbin.org",
+            host: "httpbun.com",
             path: "/patch",
             jsonBody: [
                 "planet": "Earth",
@@ -254,7 +254,7 @@ extension FlashClient {
 
     do {
         let request = try FlashRequest.patch(
-            host: "httpbin.org",
+            host: "httpbun.com",
             path: "/patch",
             jsonBody: [
                 [
@@ -288,7 +288,7 @@ extension FlashClient {
 
 @Test func delete() async throws {
     let request = FlashRequest.delete(
-        host: "httpbin.org",
+        host: "httpbun.com",
         path: "/delete"
     )
 
