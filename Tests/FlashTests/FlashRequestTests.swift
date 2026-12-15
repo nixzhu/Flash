@@ -17,7 +17,7 @@ import Testing
     let request = FlashRequest.get(
         host: "example.com",
         path: "/search",
-        queries: [
+        query: [
             "b": 1,
             "a": "x y",
             "empty": nil as String?,
@@ -29,19 +29,19 @@ import Testing
 }
 
 @Test func duplicateQueryKeysKeepTheLastValue() {
-    let queries = FlashRequest.QueryDictionary(
+    let query = FlashRequest.Query(
         dictionaryLiteral: ("a", 1),
         ("a", 2),
         ("b", "x"),
         ("b", nil)
     )
 
-    #expect(queries.dictionary["a"] as? Int == 2)
-    #expect(queries.dictionary.keys.contains("b") == false)
+    #expect(query.dictionary["a"] as? Int == 2)
+    #expect(query.dictionary.keys.contains("b") == false)
 }
 
 @Test func duplicateJSONKeysKeepTheLastValueAndDropNil() throws {
-    let body = FlashRequest.JSONBodyDictionary(
+    let body = FlashRequest.JSONDictionary(
         dictionaryLiteral: ("a", 1),
         ("a", 2),
         ("b", "gone"),
@@ -65,7 +65,7 @@ import Testing
     let request = try FlashRequest.post(
         host: "example.com",
         path: "/post",
-        jsonBody: nil as FlashRequest.JSONBodyDictionary?
+        jsonBody: nil as FlashRequest.JSONDictionary?
     )
 
     #expect(request.body == nil)
@@ -84,17 +84,17 @@ import Testing
         ]
     )
 
-    #expect(request.headerValues(named: "Content-Type") == ["application/merge-patch+json"])
+    #expect(request.headerValues(for: "Content-Type") == ["application/merge-patch+json"])
 }
 
 @Test func jsonArrayDropsNilElements() throws {
-    let body = FlashRequest.JSONBodyArray(arrayLiteral: "a", nil, "b")
+    let body = FlashRequest.JSONArray(arrayLiteral: "a", nil, "b")
     let request = try FlashRequest.post(host: "example.com", path: "/post", jsonBody: body)
     let data = try #require(request.body)
     let array = try #require(JSONSerialization.jsonObject(with: data) as? [String])
 
     #expect(array == ["a", "b"])
-    #expect(request.headerValue(named: "Content-Type") == "application/json")
+    #expect(request.headerValue(for: "Content-Type") == "application/json")
 }
 
 @Test func emptyHostIsRejected() {
@@ -115,10 +115,10 @@ import Testing
 }
 
 @Test func fixedDelayDoesNotGrowAndStopsAtMaxCount() throws {
-    let policy = FlashRequest.RetryPolicy.delay(unit: 1.5, count: 0, maxCount: 2)
-    #expect(try policy.delayNanoseconds() == 1_500_000_000)
-
+    let policy = FlashRequest.RetryPolicy.delay(seconds: 1.5, retries: 2)
     var request = FlashRequest.get(host: "example.com", path: "/", retryPolicy: policy)
+
+    #expect(try request.retryDelayNanoseconds() == 1_500_000_000)
     request = try #require(request.nextRetry())
     #expect(try request.retryDelayNanoseconds() == 1_500_000_000)
     request = try #require(request.nextRetry())
@@ -126,21 +126,29 @@ import Testing
 }
 
 @Test func exponentialDelayStartsAtUnit() throws {
-    let first = FlashRequest.RetryPolicy.exponentialDelay(unit: 2, count: 0, maxCount: 3)
-    let second = FlashRequest.RetryPolicy.exponentialDelay(unit: 2, count: 1, maxCount: 3)
-    let third = FlashRequest.RetryPolicy.exponentialDelay(unit: 2, count: 2, maxCount: 3)
+    var request = FlashRequest.get(
+        host: "example.com",
+        path: "/",
+        retryPolicy: .exponentialDelay(seconds: 2, retries: 3)
+    )
 
-    #expect(try first.delayNanoseconds() == 2_000_000_000)
-    #expect(try second.delayNanoseconds() == 4_000_000_000)
-    #expect(try third.delayNanoseconds() == 8_000_000_000)
-    #expect(FlashRequest.RetryPolicy.standard == first)
+    #expect(try request.retryDelayNanoseconds() == 2_000_000_000)
+    request = try #require(request.nextRetry())
+    #expect(try request.retryDelayNanoseconds() == 4_000_000_000)
+    request = try #require(request.nextRetry())
+    #expect(try request.retryDelayNanoseconds() == 8_000_000_000)
+    #expect(FlashRequest.RetryPolicy.standard == .exponentialDelay(seconds: 2, retries: 3))
 }
 
 @Test func overflowingDelayDoesNotTrap() {
-    let policy = FlashRequest.RetryPolicy.exponentialDelay(unit: 1e200, count: 0, maxCount: 1)
+    let request = FlashRequest.get(
+        host: "example.com",
+        path: "/",
+        retryPolicy: .exponentialDelay(seconds: 1e200, retries: 1)
+    )
 
     #expect(throws: FlashError.invalidRetryPolicy) {
-        try policy.delayNanoseconds()
+        try request.retryDelayNanoseconds()
     }
 }
 
@@ -148,7 +156,7 @@ import Testing
     let request = FlashRequest.get(
         host: "example.com",
         path: "/",
-        retryPolicy: .delay(unit: 1, count: 0, maxCount: FlashRequest.RetryPolicy.maximumCount + 1)
+        retryPolicy: .delay(seconds: 1, retries: FlashRequest.RetryPolicy.maximumCount + 1)
     )
 
     #expect(throws: FlashError.invalidRetryPolicy) {
@@ -168,8 +176,8 @@ import Testing
         ]
     )
 
-    #expect(fields.values(named: "x-name") == ["Nix"])
-    #expect(fields.values(named: "Content-Length") == ["12"])
+    #expect(fields.values(for: "x-name") == ["Nix"])
+    #expect(fields.values(for: "Content-Length") == ["12"])
     #expect(fields.contains { $0.name == "X-Drop" } == false)
 }
 
@@ -185,7 +193,7 @@ import Testing
     )
 
     #expect(response.isSuccess)
-    #expect(response.headerValues(named: "X-Trace") == ["one", "two"])
+    #expect(response.headerValues(for: "X-Trace") == ["one", "two"])
 
     let accepted = try response.validate()
     #expect(accepted.statusCode == 201)

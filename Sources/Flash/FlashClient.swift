@@ -14,7 +14,7 @@ public import FoundationNetworking
 /// timeout, an invalid retry policy, and errors thrown by middleware propagate immediately.
 /// Status codes are not failures; every completed HTTP response is returned.
 ///
-/// ``FlashMiddleware/interceptResponse(_:retry:)``'s `retry` closure is separate from that loop.
+/// ``FlashMiddleware/intercept(_:retry:)``'s `retry` closure is separate from that loop.
 /// It waits for the policy on the request passed to ``send(_:)``, spends one retry, and runs the
 /// pipeline again. It throws ``FlashError/retriesExhausted`` when the budget is gone.
 public struct FlashClient: Sendable {
@@ -42,7 +42,7 @@ public struct FlashClient: Sendable {
         return try await sendAttempting(request)
     }
 
-    /// Transport retries loop here so a large `maxCount` does not grow the stack.
+    /// Transport retries loop here so a large retry count does not grow the stack.
     ///
     /// Response-middleware `retry` is intentionally outside the `catch`: a nested attempt that
     /// fails must not be charged against this attempt's still-unadvanced policy, or one failure
@@ -65,7 +65,7 @@ public struct FlashClient: Sendable {
                     throw error
                 }
 
-                try await Task.sleep(nanoseconds: attempt.retryDelayNanoseconds())
+                try await Task.sleep(nanoseconds: try attempt.retryDelayNanoseconds())
                 attempt = next
                 continue
             }
@@ -78,7 +78,7 @@ public struct FlashClient: Sendable {
         var request = request
 
         for middleware in middlewares {
-            request = try await middleware.interceptRequest(request)
+            request = try await middleware.intercept(request)
         }
 
         return request
@@ -93,12 +93,12 @@ public struct FlashClient: Sendable {
         for middleware in middlewares {
             let retrySource = request
 
-            response = try await middleware.interceptResponse(response) {
+            response = try await middleware.intercept(response) {
                 guard let next = retrySource.nextRetry() else {
                     throw FlashError.retriesExhausted
                 }
 
-                try await Task.sleep(nanoseconds: retrySource.retryDelayNanoseconds())
+                try await Task.sleep(nanoseconds: try retrySource.retryDelayNanoseconds())
                 return try await sendAttempting(next)
             }
         }

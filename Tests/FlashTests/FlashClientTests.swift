@@ -55,7 +55,7 @@ struct FlashClientTests {
     private final class RequestCounter: FlashMiddleware, @unchecked Sendable {
         nonisolated(unsafe) var requestCount = 0
 
-        func interceptRequest(_ request: FlashRequest) async throws -> FlashRequest {
+        func intercept(_ request: FlashRequest) async throws -> FlashRequest {
             requestCount += 1
             var request = request
             request.headerFields.append(.init(name: "X-Attempt", value: "\(requestCount)"))
@@ -64,7 +64,7 @@ struct FlashClientTests {
     }
 
     private struct RetryServerErrors: FlashMiddleware {
-        func interceptResponse(
+        func intercept(
             _ response: FlashResponse,
             retry: () async throws -> FlashResponse
         ) async throws -> FlashResponse {
@@ -77,7 +77,7 @@ struct FlashClientTests {
     private struct ThrowingMiddleware: FlashMiddleware {
         struct Boom: Error {}
 
-        func interceptResponse(
+        func intercept(
             _ response: FlashResponse,
             retry: () async throws -> FlashResponse
         ) async throws -> FlashResponse {
@@ -107,7 +107,7 @@ struct FlashClientTests {
         let request = FlashRequest.get(
             host: "example.com",
             path: "get",
-            retryPolicy: .delay(unit: 0.001, count: 0, maxCount: 2)
+            retryPolicy: .delay(seconds: 0.001, retries: 2)
         )
 
         do {
@@ -158,12 +158,12 @@ struct FlashClientTests {
             FlashRequest.get(
                 host: "example.com",
                 path: "/",
-                retryPolicy: .delay(unit: 0.001, count: 0, maxCount: 3)
+                retryPolicy: .delay(seconds: 0.001, retries: 3)
             )
         )
 
         #expect(response.statusCode == 503)
-        #expect(response.request.headerValue(named: "X-Attempt") == "1")
+        #expect(response.request.headerValue(for: "X-Attempt") == "1")
         #expect(StubURLProtocol.hits == 1)
         #expect(counter.requestCount == 1)
     }
@@ -176,7 +176,7 @@ struct FlashClientTests {
         let request = FlashRequest.get(
             host: "example.com",
             path: "/",
-            retryPolicy: .exponentialDelay(unit: 0.001, count: 0, maxCount: 2)
+            retryPolicy: .exponentialDelay(seconds: 0.001, retries: 2)
         )
 
         await #expect(throws: FlashError.retriesExhausted) {
@@ -206,7 +206,7 @@ struct FlashClientTests {
         let request = FlashRequest.get(
             host: "example.com",
             path: "/",
-            retryPolicy: .delay(unit: 0.001, count: 0, maxCount: 3)
+            retryPolicy: .delay(seconds: 0.001, retries: 3)
         )
 
         await #expect(throws: ThrowingMiddleware.Boom.self) {

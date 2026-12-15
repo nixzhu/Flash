@@ -6,7 +6,7 @@ struct HeaderMiddleware: FlashMiddleware {
     let name: String
     let value: String
 
-    func interceptRequest(_ request: FlashRequest) async throws -> FlashRequest {
+    func intercept(_ request: FlashRequest) async throws -> FlashRequest {
         var request = request
 
         request.headerFields.append(
@@ -19,7 +19,7 @@ struct HeaderMiddleware: FlashMiddleware {
         return request
     }
 
-    func interceptResponse(
+    func intercept(
         _ response: FlashResponse,
         retry: () async throws -> FlashResponse
     ) async throws -> FlashResponse {
@@ -43,7 +43,7 @@ extension FlashClient {
     let request = FlashRequest.get(
         host: "httpbun.com",
         path: "/get",
-        queries: [
+        query: [
             "a": 42,
             "b": "OK",
         ]
@@ -102,7 +102,7 @@ extension FlashClient {
         let request = try FlashRequest.post(
             host: "httpbun.com",
             path: "/post",
-            queries: [
+            query: [
                 "a": 42,
                 "b": "OK",
             ],
@@ -149,7 +149,7 @@ extension FlashClient {
         let request = try FlashRequest.put(
             host: "httpbun.com",
             path: "/put",
-            queries: [
+            query: [
                 "a": 42,
                 "b": "OK",
             ],

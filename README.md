@@ -18,7 +18,7 @@ Add the package in Xcode with **File > Add Package Dependencies**, or declare it
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/nixzhu/Flash.git", from: "1.0.0"),
+    .package(url: "https://github.com/nixzhu/Flash.git", from: "2.0.0"),
 ]
 ```
 
@@ -38,7 +38,7 @@ let client = FlashClient()
 let request = FlashRequest.get(
     host: "httpbun.com",
     path: "/get",
-    queries: [
+    query: [
         "a": 42,
         "b": "OK",
     ]
@@ -74,7 +74,7 @@ let request = try FlashRequest.post(
 
 ```swift
 struct Authorization: FlashMiddleware {
-    func interceptRequest(_ request: FlashRequest) async throws -> FlashRequest {
+    func intercept(_ request: FlashRequest) async throws -> FlashRequest {
         var request = request
         request.headerFields.append(
             .init(name: "Authorization", value: "Bearer token")
@@ -86,4 +86,4 @@ struct Authorization: FlashMiddleware {
 let client = FlashClient(middlewares: [Authorization()])
 ```
 
-Create the client with its middleware. In `interceptResponse`, call `retry` when a status is worth another attempt. That call waits for the policy on the request passed to `send`, counts as one retry, and runs the pipeline again.
+Create the client with its middleware. In `intercept(_:retry:)`, call `retry` when a status is worth another attempt. That call waits for the policy on the request passed to `send`, counts as one retry, and runs the pipeline again.

@@ -5,9 +5,10 @@ public import FoundationNetworking
 
 /// An HTTP request described independently of `URLRequest`.
 ///
-/// Build one with ``get(scheme:host:path:queries:headerFields:timeoutInterval:retryPolicy:)`` or the
-/// matching method for `POST`, `PUT`, `PATCH`, and `DELETE`. Properties stay mutable so middleware
-/// can add headers or replace the body before the transfer.
+/// Build one with ``init(method:scheme:host:path:query:headerFields:body:timeoutInterval:retryPolicy:)``
+/// or with ``get(scheme:host:path:query:headerFields:timeoutInterval:retryPolicy:)`` and the matching
+/// method for `POST`, `PUT`, `PATCH`, and `DELETE`. Properties stay mutable so middleware can add
+/// headers or replace the body before the transfer.
 public struct FlashRequest: Sendable {
     /// HTTP method. Factories set this; middleware can still change it.
     public var method: Method
@@ -23,7 +24,7 @@ public struct FlashRequest: Sendable {
     public var path: String
 
     /// Query items. Nil values are omitted, and the URL lists the remaining keys in sorted order.
-    public var queries: QueryDictionary
+    public var query: Query
 
     /// Header fields, sent in this order. The same name may appear more than once.
     public var headerFields: [FlashHeaderField]
@@ -42,24 +43,31 @@ public struct FlashRequest: Sendable {
     /// Replacing this property inside request middleware does not reset that counter.
     public var retryPolicy: RetryPolicy?
 
-    /// Creates a request. Validation of the timeout, URL, and retry policy happens when the
-    /// request is sent, so `GET` and `DELETE` factories can stay non-throwing.
-    private init(
+    /// Retries already performed for the request passed to ``FlashClient/send(_:)``. Starts at
+    /// zero. Middleware that builds a fresh request does not change the counter `send` advances.
+    var retriesPerformed = 0
+
+    /// Creates a request.
+    ///
+    /// The timeout, URL, and retry policy are checked when the request is sent, so this
+    /// initializer and the `GET` and `DELETE` factories can stay non-throwing. A raw `body` does
+    /// not add `Content-Type`; the JSON factories do that when they encode a body.
+    public init(
         method: Method,
-        scheme: String,
+        scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary,
-        headerFields: [FlashHeaderField],
-        body: Data?,
-        timeoutInterval: TimeInterval,
-        retryPolicy: RetryPolicy?
+        query: Query = [:],
+        headerFields: [FlashHeaderField] = [],
+        body: Data? = nil,
+        timeoutInterval: TimeInterval = 15,
+        retryPolicy: RetryPolicy? = nil
     ) {
         self.method = method
         self.scheme = scheme
         self.host = host
         self.path = path
-        self.queries = queries
+        self.query = query
         self.headerFields = headerFields
         self.body = body
         self.timeoutInterval = timeoutInterval
@@ -73,19 +81,18 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) -> Self {
-        make(
+        .init(
             method: .get,
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
-            body: nil,
             timeoutInterval: timeoutInterval,
             retryPolicy: retryPolicy
         )
@@ -97,9 +104,9 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
-        jsonBody: JSONBodyDictionary? = nil,
+        jsonBody: JSONDictionary? = nil,
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) throws -> Self {
@@ -108,7 +115,7 @@ extension FlashRequest {
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
             jsonObject: jsonBody?.dictionary,
             timeoutInterval: timeoutInterval,
@@ -121,9 +128,9 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
-        jsonBody: JSONBodyArray? = nil,
+        jsonBody: JSONArray? = nil,
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) throws -> Self {
@@ -132,7 +139,7 @@ extension FlashRequest {
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
             jsonObject: jsonBody?.array,
             timeoutInterval: timeoutInterval,
@@ -145,9 +152,9 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
-        jsonBody: JSONBodyDictionary? = nil,
+        jsonBody: JSONDictionary? = nil,
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) throws -> Self {
@@ -156,7 +163,7 @@ extension FlashRequest {
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
             jsonObject: jsonBody?.dictionary,
             timeoutInterval: timeoutInterval,
@@ -169,9 +176,9 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
-        jsonBody: JSONBodyArray? = nil,
+        jsonBody: JSONArray? = nil,
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) throws -> Self {
@@ -180,7 +187,7 @@ extension FlashRequest {
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
             jsonObject: jsonBody?.array,
             timeoutInterval: timeoutInterval,
@@ -193,9 +200,9 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
-        jsonBody: JSONBodyDictionary? = nil,
+        jsonBody: JSONDictionary? = nil,
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) throws -> Self {
@@ -204,7 +211,7 @@ extension FlashRequest {
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
             jsonObject: jsonBody?.dictionary,
             timeoutInterval: timeoutInterval,
@@ -217,9 +224,9 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
-        jsonBody: JSONBodyArray? = nil,
+        jsonBody: JSONArray? = nil,
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) throws -> Self {
@@ -228,7 +235,7 @@ extension FlashRequest {
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
             jsonObject: jsonBody?.array,
             timeoutInterval: timeoutInterval,
@@ -241,32 +248,31 @@ extension FlashRequest {
         scheme: String = "https",
         host: String,
         path: String,
-        queries: QueryDictionary = [:],
+        query: Query = [:],
         headerFields: [FlashHeaderField] = [],
         timeoutInterval: TimeInterval = 15,
         retryPolicy: RetryPolicy? = nil
     ) -> Self {
-        make(
+        .init(
             method: .delete,
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: headerFields,
-            body: nil,
             timeoutInterval: timeoutInterval,
             retryPolicy: retryPolicy
         )
     }
 
     /// The first value of `name`, compared without regard to case.
-    public func headerValue(named name: String) -> String? {
-        headerFields.values(named: name).first
+    public func headerValue(for name: String) -> String? {
+        headerFields.values(for: name).first
     }
 
     /// Every value of `name`, compared without regard to case.
-    public func headerValues(named name: String) -> [String] {
-        headerFields.values(named: name)
+    public func headerValues(for name: String) -> [String] {
+        headerFields.values(for: name)
     }
 }
 
@@ -286,7 +292,7 @@ extension FlashRequest {
     ///
     /// In a dictionary literal, a later entry replaces an earlier one with the same key. A later
     /// nil removes that key.
-    public struct QueryDictionary: ExpressibleByDictionaryLiteral, Sendable {
+    public struct Query: ExpressibleByDictionaryLiteral, Sendable {
         public typealias Key = String
         public typealias Value = (any CustomStringConvertible & Sendable)?
 
@@ -314,16 +320,16 @@ extension FlashRequest {
 }
 
 extension FlashRequest {
-    /// A JSON object that drops nil values one level down. Nested dictionaries are not walked.
+    /// A JSON dictionary that drops nil values one level down. Nested dictionaries are not walked.
     ///
     /// Values must be types `JSONSerialization` accepts (`String`, numbers, `Bool`, arrays,
     /// dictionaries, and `NSNull`). Anything else fails when the request is created. The type is
     /// intentionally not `Sendable`: it only exists long enough to be encoded into `Data`.
-    public struct JSONBodyDictionary: ExpressibleByDictionaryLiteral {
+    public struct JSONDictionary: ExpressibleByDictionaryLiteral {
         public typealias Key = String
         public typealias Value = Any?
 
-        /// Object members that will be encoded. Nil entries never appear here.
+        /// Entries that will be encoded. Nil entries never appear here.
         public var dictionary: [Key: Any]
 
         public init(_ dictionary: [Key: Value]) {
@@ -346,7 +352,7 @@ extension FlashRequest {
     }
 
     /// A JSON array that drops nil elements. Nested containers are not walked.
-    public struct JSONBodyArray: ExpressibleByArrayLiteral {
+    public struct JSONArray: ExpressibleByArrayLiteral {
         public typealias ArrayLiteralElement = Any?
 
         /// Elements that will be encoded. Nil entries never appear here.
@@ -363,52 +369,69 @@ extension FlashRequest {
 }
 
 extension FlashRequest {
-    /// How to wait and when to stop after a retryable transport failure.
+    /// How long to wait, and how many times to retry, after a retryable transport failure.
     ///
-    /// `count` is the number of retries already performed and starts at `0`. `maxCount` is the
-    /// maximum number of retries, so a request is attempted `maxCount + 1` times. `maxCount` cannot
-    /// exceed ``maximumCount``. That ceiling sits just above ``standard``; further attempts belong
-    /// in the caller's own loop. ``standard`` uses 3.
+    /// ``delay(seconds:retries:)`` waits `seconds` before every retry.
+    /// ``exponentialDelay(seconds:retries:)`` waits `seconds` before the first retry, then twice
+    /// that, then twice that again. `retries` is how many retries are allowed, so a request is
+    /// attempted `retries + 1` times. `retries` cannot exceed ``maximumCount``. That ceiling sits
+    /// just above ``standard``; further attempts belong in the caller's own loop. ``standard``
+    /// uses 3.
     ///
-    /// ``delay(unit:count:maxCount:)`` waits `unit` seconds every time. `count` only tracks how
-    /// many retries have already run; it does not stretch the wait.
-    ///
-    /// ``exponentialDelay(unit:count:maxCount:)`` waits `unit * 2^count` seconds. The first retry
-    /// (`count == 0`) waits `unit`, the next `unit * 2`, then `unit * 4`.
-    public enum RetryPolicy: Sendable, Equatable {
-        /// Fixed wait of `unit` seconds before each retry.
-        case delay(unit: TimeInterval, count: Int, maxCount: Int)
+    /// The number of retries already performed is stored on the request and starts at zero. It is
+    /// not part of this value. The counter on the request passed to ``FlashClient/send(_:)`` is
+    /// the one that advances. Replacing ``FlashRequest/retryPolicy`` inside request middleware
+    /// does not reset that counter.
+    public struct RetryPolicy: Sendable, Equatable {
+        enum Kind: Sendable, Equatable {
+            case delay(TimeInterval)
+            case exponential(TimeInterval)
+        }
 
-        /// Exponential wait of `unit * 2^count` seconds before the next retry.
-        case exponentialDelay(unit: TimeInterval, count: Int, maxCount: Int)
+        var kind: Kind
 
-        /// Largest `maxCount` ``FlashClient`` will accept. ``standard`` uses 3.
+        /// How many retries this policy allows.
+        var maximumRetries: Int
+
+        /// Fixed wait of `seconds` before each retry. `retries` is how many retries are allowed.
+        public static func delay(seconds: TimeInterval, retries: Int) -> Self {
+            .init(kind: .delay(seconds), maximumRetries: retries)
+        }
+
+        /// Exponential wait. The first retry waits `seconds`, the next twice that, then twice
+        /// that again. `retries` is how many retries are allowed.
+        public static func exponentialDelay(seconds: TimeInterval, retries: Int) -> Self {
+            .init(kind: .exponential(seconds), maximumRetries: retries)
+        }
+
+        /// Largest `retries` ``FlashClient`` will accept. ``standard`` uses 3.
         public static let maximumCount = 5
 
         /// Exponential backoff that waits 2s, then 4s, then 8s.
-        public static var standard: Self {
-            .exponentialDelay(unit: 2, count: 0, maxCount: 3)
+        public static let standard = exponentialDelay(seconds: 2, retries: 3)
+
+        var seconds: TimeInterval {
+            switch kind {
+            case .delay(let seconds), .exponential(let seconds):
+                seconds
+            }
         }
 
         var isValid: Bool {
-            switch self {
-            case .delay(let unit, let count, let maxCount),
-                 .exponentialDelay(let unit, let count, let maxCount):
-                unit.isFinite
-                    && unit > 0
-                    && count >= 0
-                    && maxCount >= count
-                    && maxCount <= Self.maximumCount
-            }
+            seconds.isFinite
+                && seconds > 0
+                && maximumRetries >= 0
+                && maximumRetries <= Self.maximumCount
         }
 
         /// Nanoseconds to sleep before the retry this policy is about to perform.
         ///
-        /// Uses the current `count` (retries already finished). Throws when the policy is invalid
-        /// or the product does not fit in `UInt64` — converting that `Double` with `UInt64.init`
-        /// would trap.
-        func delayNanoseconds() throws -> UInt64 {
-            let seconds = try delaySeconds()
+        /// `count` is the number of retries already finished. A fixed delay ignores it. An
+        /// exponential delay doubles `seconds` once per finished retry. Throws when the policy
+        /// is invalid or the product does not fit in `UInt64` — converting that `Double` with
+        /// `UInt64.init` would trap.
+        func delayNanoseconds(afterRetriesPerformed count: Int) throws -> UInt64 {
+            let seconds = try delaySeconds(afterRetriesPerformed: count)
             let nanoseconds = seconds * 1_000_000_000
 
             guard nanoseconds.isFinite, nanoseconds >= 1, nanoseconds < Double(UInt64.max) else {
@@ -418,15 +441,13 @@ extension FlashRequest {
             return UInt64(nanoseconds)
         }
 
-        private func delaySeconds() throws -> TimeInterval {
-            switch self {
-            case .delay(let unit, _, _):
-                guard isValid else { throw FlashError.invalidRetryPolicy }
+        private func delaySeconds(afterRetriesPerformed count: Int) throws -> TimeInterval {
+            guard isValid else { throw FlashError.invalidRetryPolicy }
 
-                return unit
-            case .exponentialDelay(let unit, let count, _):
-                guard isValid else { throw FlashError.invalidRetryPolicy }
-
+            switch kind {
+            case .delay(let seconds):
+                return seconds
+            case .exponential(let seconds):
                 var multiplier = 1.0
 
                 for _ in 0..<count {
@@ -437,13 +458,13 @@ extension FlashRequest {
                     multiplier *= 2
                 }
 
-                let seconds = unit * multiplier
+                let delay = seconds * multiplier
 
-                guard seconds.isFinite else {
+                guard delay.isFinite else {
                     throw FlashError.invalidRetryPolicy
                 }
 
-                return seconds
+                return delay
             }
         }
     }
@@ -456,41 +477,25 @@ extension FlashRequest {
         }
     }
 
-    /// The next attempt, or `nil` when there is no policy or `count` has reached `maxCount`.
+    /// The next attempt, or `nil` when there is no policy or every retry has been used.
     func nextRetry() -> FlashRequest? {
         guard let retryPolicy, retryPolicy.isValid else { return nil }
+        guard retriesPerformed < retryPolicy.maximumRetries else { return nil }
 
-        switch retryPolicy {
-        case .delay(let unit, let count, let maxCount):
-            guard count < maxCount else { return nil }
-
-            var request = self
-            request.retryPolicy = .delay(unit: unit, count: count + 1, maxCount: maxCount)
-            return request
-        case .exponentialDelay(let unit, let count, let maxCount):
-            guard count < maxCount else { return nil }
-
-            var request = self
-            request.retryPolicy = .exponentialDelay(
-                unit: unit,
-                count: count + 1,
-                maxCount: maxCount
-            )
-            return request
-        }
+        var request = self
+        request.retriesPerformed += 1
+        return request
     }
 
     func retryDelayNanoseconds() throws -> UInt64 {
         guard let retryPolicy else { throw FlashError.retriesExhausted }
 
-        return try retryPolicy.delayNanoseconds()
+        return try retryPolicy.delayNanoseconds(afterRetriesPerformed: retriesPerformed)
     }
 
     var urlRequest: URLRequest {
         get throws {
-            guard timeoutInterval.isFinite,
-                  timeoutInterval > 0
-            else {
+            guard timeoutInterval.isFinite, timeoutInterval > 0 else {
                 throw FlashError.invalidTimeout(timeoutInterval)
             }
             guard !scheme.isEmpty, !host.isEmpty else {
@@ -503,7 +508,7 @@ extension FlashRequest {
             // `URLComponents` yields nil for a non-empty path that does not start with `/`.
             urlComponents.path = path.isEmpty || path.hasPrefix("/") ? path : "/" + path
 
-            let queryItems = queries.dictionary
+            let queryItems = query.dictionary
                 .sorted { $0.key < $1.key }
                 .map { key, value in
                     URLQueryItem(name: key, value: value.description)
@@ -529,36 +534,12 @@ extension FlashRequest {
         }
     }
 
-    private static func make(
-        method: Method,
-        scheme: String,
-        host: String,
-        path: String,
-        queries: QueryDictionary,
-        headerFields: [FlashHeaderField],
-        body: Data?,
-        timeoutInterval: TimeInterval,
-        retryPolicy: RetryPolicy?
-    ) -> Self {
-        .init(
-            method: method,
-            scheme: scheme,
-            host: host,
-            path: path,
-            queries: queries,
-            headerFields: headerFields,
-            body: body,
-            timeoutInterval: timeoutInterval,
-            retryPolicy: retryPolicy
-        )
-    }
-
     private static func json(
         method: Method,
         scheme: String,
         host: String,
         path: String,
-        queries: QueryDictionary,
+        query: Query,
         headerFields: [FlashHeaderField],
         jsonObject: Any?,
         timeoutInterval: TimeInterval,
@@ -568,12 +549,12 @@ extension FlashRequest {
             try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         }
 
-        return make(
+        return .init(
             method: method,
             scheme: scheme,
             host: host,
             path: path,
-            queries: queries,
+            query: query,
             headerFields: jsonHeaders(headerFields, hasBody: body != nil),
             body: body,
             timeoutInterval: timeoutInterval,

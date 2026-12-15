@@ -38,13 +38,13 @@ public struct FlashResponse: Sendable {
     }
 
     /// The first value of `name`, compared without regard to case.
-    public func headerValue(named name: String) -> String? {
-        headerFields.values(named: name).first
+    public func headerValue(for name: String) -> String? {
+        headerFields.values(for: name).first
     }
 
     /// Every value of `name`, compared without regard to case.
-    public func headerValues(named name: String) -> [String] {
-        headerFields.values(named: name)
+    public func headerValues(for name: String) -> [String] {
+        headerFields.values(for: name)
     }
 
     /// Returns this response when `statusCode` is in `200..<300`.

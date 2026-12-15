@@ -19,7 +19,7 @@ public struct FlashHeaderField: Sendable {
 extension [FlashHeaderField] {
     /// Every value whose name matches `name`, ignoring ASCII case. Order follows the header list.
     /// Repeated names stay repeated so fields such as `Set-Cookie` are not collapsed.
-    func values(named name: String) -> [String] {
+    func values(for name: String) -> [String] {
         compactMap { field in
             field.name.caseInsensitiveCompare(name) == .orderedSame ? field.value : nil
         }

@@ -5,11 +5,11 @@
 ///
 /// The `retry` closure waits for the request's retry policy, counts as one retry, and runs the
 /// whole pipeline again, including request middlewares. It throws ``FlashError/retriesExhausted``
-/// when the request has no policy or `maxCount` is already reached. HTTP status codes do not
+/// when the request has no policy or every retry has already been used. HTTP status codes do not
 /// retry on their own; call `retry` only for statuses that are worth another attempt.
 public protocol FlashMiddleware: Sendable {
     /// Returns the request to send. The default implementation returns `request` unchanged.
-    func interceptRequest(_ request: FlashRequest) async throws -> FlashRequest
+    func intercept(_ request: FlashRequest) async throws -> FlashRequest
 
     /// Returns the response to hand to the next middleware.
     ///
@@ -21,18 +21,18 @@ public protocol FlashMiddleware: Sendable {
     /// records the parameter as `nonisolated(nonsending)`. A conformer built without the feature
     /// then fails to witness the requirement, and this default would silently discard the method
     /// the conformer wrote.
-    func interceptResponse(
+    func intercept(
         _ response: FlashResponse,
         retry: @concurrent () async throws -> FlashResponse
     ) async throws -> FlashResponse
 }
 
 extension FlashMiddleware {
-    public func interceptRequest(_ request: FlashRequest) async throws -> FlashRequest {
+    public func intercept(_ request: FlashRequest) async throws -> FlashRequest {
         request
     }
 
-    public func interceptResponse(
+    public func intercept(
         _ response: FlashResponse,
         retry: @concurrent () async throws -> FlashResponse
     ) async throws -> FlashResponse {
